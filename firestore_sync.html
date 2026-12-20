@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ห้องเรียนออนไลน์ by a to</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Kanit -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS (xlsx) for Excel Import/Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Kanit', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1',
+                            600: '#4f46e5', 700: '#4338ca', 800: '#3730a3', 900: '#312e81'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Kanit', sans-serif; background-color: #f8fafc; }
+        .fade-in { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .seat-pin { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+        .seat-pin:hover { transform: translate(-50%, -50%) scale(1.1); z-index: 30; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Main App Root -->
+    <div id="app" class="flex-1 flex flex-col"></div>
+
+    <!-- Modal: แก้ไขข้อมูลห้อง / เปลี่ยนรูปหน้าปก -->
+    <div id="edit-room-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeEditRoomModal()">
+        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                    <i data-lucide="image" class="w-5 h-5 text-indigo-600"></i> เปลี่ยนรูปหน้าปก / แก้ไขข้อมูลห้อง
+                </h3>
+                <button onclick="closeEditRoomModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveRoomEdit(event)" class="p-5 space-y-4">
+                <input type="hidden" id="edit-room-id">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">รูปหน้าปกห้องเรียน (อัปโหลดจากเครื่อง)</label>
+                    <div class="w-full h-40 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 mb-2 flex items-center justify-center relative">
+                        <img id="edit-room-preview" src="" class="w-full h-full object-cover hidden">
+                        <span id="edit-room-ph" class="text-xs text-slate-400">ยังไม่มีรูปหน้าปก</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-medium border border-indigo-200 transition">
+                            <i data-lucide="upload" class="w-4 h-4"></i> เลือกรูปจากเครื่อง
+                            <input type="file" accept="image/*" class="hidden" onchange="handleRoomBannerFile(event)">
+                        </label>
+                        <button type="button" onclick="clearRoomBanner()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-medium transition">ใช้พื้นหลังไล่เฉดสี</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อห้องเรียน</label>
+                    <input id="edit-room-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">คำอธิบายห้องเรียน</label>
+                    <textarea id="edit-room-desc" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditRoomModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium shadow-sm">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: ดูรูปภาพขนาดใหญ่ (Lightbox) -->
+    <div id="lightbox-modal" class="fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeLightbox()">
+        <div class="relative max-w-4xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <button onclick="closeLightbox()" class="absolute top-3 right-3 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full transition z-10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <img id="lightbox-img" src="" class="w-full max-h-[75vh] object-contain bg-slate-950">
+            <div class="p-4 bg-white border-t border-slate-100">
+                <h3 id="lightbox-title" class="font-semibold text-lg text-slate-800"></h3>
+                <p id="lightbox-date" class="text-xs text-slate-500 mt-0.5"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: ยืนยันการลบ (Custom Confirm - ไม่ใช้ alert/confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="text-lg font-bold text-center text-slate-800">ยืนยันการทำรายการ</h3>
+            <p id="confirm-msg" class="text-sm text-center text-slate-500 mt-1.5"></p>
+            <div class="flex gap-3 mt-6">
+                <button onclick="resolveConfirm(false)" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm">ยกเลิก</button>
+                <button onclick="resolveConfirm(true)" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-xl text-sm">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (ES Module for Online Sync) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const CLOUD_CFG_KEY = 'online_classroom_ato_cloud_cfg_v1';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'online-classroom-ato';
+
+        let cloudDb = null;
+        let cloudDocRef = null;
+        let unsubscribeCloud = null;
+        let isApplyingRemote = false;
+
+        function getSavedCloudConfig() {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try { return JSON.parse(__firebase_config); } catch (e) { return null; }
+            }
+            const raw = localStorage.getItem(CLOUD_CFG_KEY);
+            if (!raw) return null;
+            try { return JSON.parse(raw); } catch (e) { return null; }
+        }
+
+        async function initOnlineSync() {
+            const cfg = getSavedCloudConfig();
+            if (!cfg || !cfg.apiKey || !cfg.projectId) {
+                window.cloudStatus = 'offline';
+                if (typeof window.renderApp === 'function') window.renderApp();
+                return;
+            }
+            try {
+                window.cloudStatus = 'connecting';
+                if (typeof window.renderApp === 'function') window.renderApp();
+                const app = initializeApp(cfg, 'ato-cloud-app');
+                const auth = getAuth(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                cloudDb = getFirestore(app);
+                cloudDocRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'classroom_state');
+
+                const snap = await getDoc(cloudDocRef);
+                if (snap.exists() && snap.data()?.payload && window.state) {
+                    isApplyingRemote = true;
+                    window.state.db = Object.assign({}, JSON.parse(JSON.stringify(window.DEFAULT_DATA)), snap.data().payload);
+                    localStorage.setItem(window.STORAGE_KEY, JSON.stringify(window.state.db));
+                    isApplyingRemote = false;
+                } else if (window.state) {
+                    await setDoc(cloudDocRef, { payload: window.state.db, updatedAt: Date.now() });
+                }
+
+                if (unsubscribeCloud) unsubscribeCloud();
+                unsubscribeCloud = onSnapshot(cloudDocRef, (docSnap) => {
+                    if (!docSnap.exists() || !docSnap.data()?.payload || !window.state) return;
+                    isApplyingRemote = true;
+                    window.state.db = Object.assign({}, JSON.parse(JSON.stringify(window.DEFAULT_DATA)), docSnap.data().payload);
+                    localStorage.setItem(window.STORAGE_KEY, JSON.stringify(window.state.db));
+                    if (window.state.currentUser) {
+                        const refreshed = window.state.db.users.find(u => u.id === window.state.currentUser.id);
+                        if (refreshed) window.state.currentUser = refreshed;
+                    }
+                    isApplyingRemote = false;
+                    if (typeof window.renderApp === 'function') window.renderApp();
+                }, (err) => {
+                    console.error('Cloud snapshot error:', err);
+                    window.cloudStatus = 'error';
+                    if (typeof window.renderApp === 'function') window.renderApp();
+                });
+
+                window.cloudStatus = 'online';
+                if (typeof window.renderApp === 'function') window.renderApp();
+            } catch (err) {
+                console.error('Cloud init failed:', err);
+                window.cloudStatus = 'error';
+                if (typeof window.renderApp === 'function') window.renderApp();
+            }
+        }
+
+        window.saveCloudConfigFromAdmin = async function() {
+            const raw = document.getElementById('firebase-config-json')?.value?.trim() || '';
+            if (!raw) {
+                localStorage.removeItem(CLOUD_CFG_KEY);
+                if (unsubscribeCloud) unsubscribeCloud();
+                cloudDb = null;
+                cloudDocRef = null;
+                window.cloudStatus = 'offline';
+                showToast('ปิดโหมดออนไลน์แล้ว (กลับไปใช้เฉพาะเครื่องนี้)', 'info');
+                window.renderApp();
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                if (!parsed.apiKey || !parsed.projectId) {
+                    showToast('JSON ไม่ครบถ้วน ต้องมี apiKey และ projectId', 'error');
+                    return;
+                }
+                localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(parsed));
+                showToast('บันทึกการตั้งค่าออนไลน์แล้ว กำลังเชื่อมต่อ...', 'info');
+                await initOnlineSync();
+            } catch (e) {
+                showToast('รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'error');
+            }
+        };
+
+        window.pushLocalToCloud = async function() {
+            if (!cloudDocRef) {
+                showToast('ยังไม่ได้เชื่อมต่อโหมดออนไลน์', 'warning');
+                return;
+            }
+            try {
+                await setDoc(cloudDocRef, { payload: window.state.db, updatedAt: Date.now() });
+                showToast('อัปโหลดข้อมูลทั้งหมดขึ้นออนไลน์สำเร็จ!');
+            } catch (e) {
+                showToast('อัปโหลดขึ้นออนไลน์ไม่สำเร็จ', 'error');
+            }
+        };
+
+        window.syncStateToCloud = function(payload) {
+            if (isApplyingRemote || !cloudDocRef) return;
+            setDoc(cloudDocRef, { payload, updatedAt: Date.now() }).catch(err => {
+                console.error('Cloud sync error:', err);
+            });
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initOnlineSync();
+        });
+    </script>
+
+    <script>
+        // ==========================================
+        // 1. INITIAL DATA & LOCAL STORAGE
+        // ==========================================
+        const STORAGE_KEY = 'online_classroom_ato_v6_admin_only';
+        window.STORAGE_KEY = STORAGE_KEY;
+        window.cloudStatus = 'offline';
+
+        const DEFAULT_DATA = {
+            users: [
+                {
+                    id: 'u_admin_11',
+                    username: '11',
+                    password: '22',
+                    studentId: '11',
+                    studentNo: 0,
+                    fullName: 'ผู้ดูแลระบบ (Admin)',
+                    role: 'admin',
+                    roomId: 'ALL',
+                    avatar: ''
+                }
+            ],
+            classrooms: [
+                { id: 'r_211', name: 'ม.2/11', description: 'ห้องเรียนออนไลน์ประจำชั้น ม.2/11', banner: '' },
+                { id: 'r_212', name: 'ม.2/12', description: 'ห้องเรียนออนไลน์ประจำชั้น ม.2/12', banner: '' }
+            ],
+            attendance: {},
+            seatMaps: {},
+            notes: [],
+            gallery: [],
+            schedules: {
+                r_211: [
+                    { day: 'จันทร์', times: ['คณิตศาสตร์', 'ภาษาไทย', 'วิทยาศาสตร์', 'พัก', 'ภาษาอังกฤษ', 'สังคมศึกษา'] },
+                    { day: 'อังคาร', times: ['ภาษาอังกฤษ', 'คณิตศาสตร์', 'ศิลปะ', 'พัก', 'พลศึกษา', 'ประวัติศาสตร์'] },
+                    { day: 'พุธ', times: ['วิทยาศาสตร์', 'วิทยาการคำนวณ', 'ภาษาไทย', 'พัก', 'แนะแนว', 'หน้าเสาธง'] },
+                    { day: 'พฤหัสบดี', times: ['สังคมศึกษา', 'คณิตศาสตร์', 'ภาษาอังกฤษ', 'พัก', 'การงานฯ', 'วิทยาศาสตร์'] },
+                    { day: 'ศุกร์', times: ['ภาษาไทย', 'ดนตรี', 'สุขศึกษา', 'พัก', 'ชุมนุม', 'กิจกรรมห้อง'] }
+                ]
+            },
+            scheduleImages: {},
+            duties: {
+                r_211: {
+                    daily: [
+                        { day: 'จันทร์', members: 'รอจัดเวร', tasks: 'กวาดห้อง ถูพื้น ลบกระดาน' },
+                        { day: 'อังคาร', members: 'รอจัดเวร', tasks: 'กวาดห้อง จัดโต๊ะ ทิ้งขยะ' },
+                        { day: 'พุธ', members: 'รอจัดเวร', tasks: 'เช็ดกระจก ถูพื้น รดน้ำต้นไม้' },
+                        { day: 'พฤหัสบดี', members: 'รอจัดเวร', tasks: 'กวาดห้อง ลบกระดาน จัดหนังสือ' },
+                        { day: 'ศุกร์', members: 'รอจัดเวร', tasks: 'ทำความสะอาดใหญ่ทั้งห้อง' }
+                    ],
+                    zones: [
+                        { zone: 'หน้าอาคารเรียน', members: 'รอจัดเวร', time: '07.30 - 08.00 น.' },
+                        { zone: 'บันไดฝั่งตะวันออก', members: 'รอจัดเวร', time: '07.30 - 08.00 น.' }
+                    ]
+                }
+            },
+            dutyImages: {}
+        };
+        window.DEFAULT_DATA = DEFAULT_DATA;
+
+        function loadDB() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+                const parsed = JSON.parse(raw);
+                const merged = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_DATA)), parsed);
+                if (!Array.isArray(merged.users) || merged.users.length === 0) {
+                    merged.users = JSON.parse(JSON.stringify(DEFAULT_DATA.users));
+                }
+                if (!Array.isArray(merged.classrooms) || merged.classrooms.length === 0) {
+                    merged.classrooms = JSON.parse(JSON.stringify(DEFAULT_DATA.classrooms));
+                }
+                merged.attendance = merged.attendance || {};
+                merged.seatMaps = merged.seatMaps || {};
+                merged.notes = Array.isArray(merged.notes) ? merged.notes : [];
+                merged.gallery = Array.isArray(merged.gallery) ? merged.gallery : [];
+                merged.schedules = merged.schedules || JSON.parse(JSON.stringify(DEFAULT_DATA.schedules));
+                merged.scheduleImages = merged.scheduleImages || {};
+                merged.duties = merged.duties || JSON.parse(JSON.stringify(DEFAULT_DATA.duties));
+                merged.dutyImages = merged.dutyImages || {};
+                return merged;
+            } catch (e) {
+                console.error('loadDB error:', e);
+                return JSON.parse(JSON.stringify(DEFAULT_DATA));
+            }
+        }
+
+        const state = {
+            db: loadDB(),
+            currentUser: null,
+            view: 'login',
+            selectedRoomId: null,
+            roomTab: 'attendance',
+            adminTab: 'excel',
+            attendanceDate: new Date().toISOString().split('T')[0],
+            seatEditMode: 'book',
+            importRoomId: 'r_211',
+            lastImportedAccounts: [],
+            userSearch: '',
+            tempRoomBanner: '',
+            tempNoteImg: '',
+            tempNoteFile: null,
+            tempGalleryImg: '',
+            editingSchedule: false,
+            editingDuties: false,
+            confirmCallback: null
+        };
+        window.state = state;
+
+        // ==========================================
+        // 2. HELPERS
+        // ==========================================
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-indigo-600 text-white',
+                warning: 'bg-amber-500 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium fade-in ${colors[type] || colors.info}`;
+            el.innerHTML = `<span>${msg}</span>`;
+            c.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+        }
+
+        function askConfirm(title, msg, cb) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-msg').textContent = msg;
+            state.confirmCallback = cb;
+            const m = document.getElementById('confirm-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function resolveConfirm(ok) {
+            const m = document.getElementById('confirm-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            if (ok && state.confirmCallback) state.confirmCallback();
+            state.confirmCallback = null;
+        }
+
+        function readImageBase64(file, cb) {
+            if (!file) return;
+            if (file.size > 3 * 1024 * 1024) {
+                showToast('กรุณาเลือกรูปภาพขนาดไม่เกิน 3 MB', 'warning');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => cb(e.target.result);
+            reader.readAsDataURL(file);
+        }
+
+        function getRoom(id) { return state.db.classrooms.find(r => r.id === id); }
+        function getRoomTeachers(roomId) { return state.db.users.filter(u => u.role === 'teacher' && u.roomId === roomId); }
+        function isStudentRole(role) { return role === 'student' || role === 'leader'; }
+        function canManageRoom(user, roomId) {
+            if (!user) return false;
+            return user.role === 'admin' || (user.role === 'teacher' && user.roomId === roomId);
+        }
+
+        function getRoleBadge(role) {
+            if (role === 'admin') return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700 border border-purple-200">แอดมิน</span>';
+            if (role === 'teacher') return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 border border-teal-200">ครูประจำชั้น</span>';
+            if (role === 'leader') return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-sm"><i data-lucide="crown" class="w-3 h-3 text-amber-600"></i> หัวหน้าห้อง</span>';
+            return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">นักเรียน</span>';
+        }
+
+        function getRoleLabel(role) {
+            if (role === 'admin') return 'แอดมิน';
+            if (role === 'teacher') return 'ครูประจำชั้น';
+            if (role === 'leader') return 'หัวหน้าห้อง';
+            return 'นักเรียน';
+        }
+
+        function openLightbox(url, title, date) {
+            document.getElementById('lightbox-img').src = url;
+            document.getElementById('lightbox-title').textContent = title;
+            document.getElementById('lightbox-date').textContent = date;
+            const m = document.getElementById('lightbox-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeLightbox() {
+            const m = document.getElementById('lightbox-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function saveDB() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.db));
+                if (typeof window.syncStateToCloud === 'function') {
+                    window.syncStateToCloud(state.db);
+                }
+            } catch (e) {
+                showToast('พื้นที่จัดเก็บในเบราว์เซอร์เต็ม กรุณาลบรูปภาพเก่าบางส่วน', 'error');
+            }
+        }
+
+        // ==========================================
+        // 3. EXCEL IMPORT & COPY-PASTE (A, B, C)
+        // ==========================================
+        function downloadExcelTemplate() {
+            if (typeof XLSX === 'undefined') {
+                showToast('กำลังโหลดตัวสร้างไฟล์ Excel กรุณารอสักครู่หรือใช้ช่อง Copy & Paste', 'warning');
+                return;
+            }
+            const rows = [
+                ['เลขที่', 'เลขประจำตัว', 'ชื่อ-นามสกุล'],
+                [1, '10011', 'ด.ช.ธีรภัทร ใจดี'],
+                [2, '10012', 'ด.ญ.ปภาวรินทร์ ศรีสุข'],
+                [3, '10013', 'ด.ช.ณัฐวุฒิ รักเรียน']
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 10 }, { wch: 16 }, { wch: 28 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'รายชื่อนักเรียน');
+            XLSX.writeFile(wb, 'ตัวอย่างรายชื่อนักเรียน_ato.xlsx');
+            showToast('ดาวน์โหลดไฟล์ตัวอย่าง (.xlsx) สำเร็จ!');
+        }
+
+        function upsertStudentAccount(studentNo, studentId, fullName, roomId) {
+            const idStr = String(studentId).trim();
+            const nameStr = String(fullName).trim();
+            const noNum = parseInt(studentNo) || 0;
+            if (!idStr || !nameStr) return null;
+
+            let user = state.db.users.find(u => u.username === idStr || u.studentId === idStr);
+            if (user) {
+                user.studentNo = noNum || user.studentNo;
+                user.fullName = nameStr;
+                user.roomId = roomId;
+                user.password = idStr;
+            } else {
+                user = {
+                    id: 'u_' + idStr + '_' + Math.floor(Math.random() * 1000),
+                    username: idStr,
+                    password: idStr,
+                    studentId: idStr,
+                    studentNo: noNum,
+                    fullName: nameStr,
+                    role: 'student',
+                    roomId: roomId,
+                    avatar: ''
+                };
+                state.db.users.push(user);
+            }
+            return user;
+        }
+
+        function handleExcelFileImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (typeof XLSX === 'undefined') {
+                showToast('ไม่สามารถโหลดไลบรารี Excel ได้ กรุณาใช้ช่อง Copy & Paste ด้านล่างแทนครับ', 'error');
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                    const imported = [];
+                    rows.forEach((row) => {
+                        const colA = String(row[0] ?? '').trim();
+                        const colB = String(row[1] ?? '').trim().replace(/\s+/g, '');
+                        const colC = String(row[2] ?? '').trim();
+                        if (/^\d{3,6}$/.test(colB) && colC) {
+                            const noVal = parseInt(colA) || (imported.length + 1);
+                            const u = upsertStudentAccount(noVal, colB, colC, state.importRoomId);
+                            if (u) imported.push(u);
+                        }
+                    });
+                    if (imported.length === 0) {
+                        showToast('ไม่พบข้อมูลนักเรียน (ตรวจสอบให้คอลัมน์ B เป็นเลขประจำตัว 3-6 หลัก และ C เป็นชื่อ-นามสกุล)', 'warning');
+                    } else {
+                        imported.sort((a, b) => a.studentNo - b.studentNo);
+                        state.lastImportedAccounts = imported;
+                        saveDB();
+                        showToast(`นำเข้าและสร้างบัญชีสำเร็จ ${imported.length} คน! (Username/Password = เลขประจำตัว)`);
+                    }
+                    render();
+                } catch (err) {
+                    console.error(err);
+                    showToast('อ่านไฟล์ไม่สำเร็จ กรุณาลองใช้ช่อง Copy & Paste จาก Excel ด้านล่าง', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function handlePasteImport() {
+            const raw = document.getElementById('excel-paste-area').value;
+            if (!raw.trim()) {
+                showToast('กรุณาวางข้อมูลรายชื่อนักเรียนก่อนกดนำเข้า', 'warning');
+                return;
+            }
+            const lines = raw.split(/\r?\n/);
+            const imported = [];
+            lines.forEach(line => {
+                const t = line.trim();
+                if (!t) return;
+                let parts = t.split('\t').map(p => p.trim()).filter(Boolean);
+                if (parts.length < 3) {
+                    const m = t.match(/^(\d+)\s+(\d{3,6})\s+(.+)$/);
+                    if (m) parts = [m[1], m[2], m[3]];
+                }
+                if (parts.length >= 3 && /^\d{3,6}$/.test(parts[1].replace(/\s+/g, ''))) {
+                    const u = upsertStudentAccount(parseInt(parts[0]) || (imported.length + 1), parts[1], parts.slice(2).join(' '), state.importRoomId);
+                    if (u) imported.push(u);
+                }
+            });
+            if (imported.length === 0) {
+                showToast('ไม่พบรูปแบบข้อมูลที่ถูกต้อง ตัวอย่าง: 1   10005   ด.ช.สมชาย ใจดี', 'warning');
+                return;
+            }
+            imported.sort((a, b) => a.studentNo - b.studentNo);
+            state.lastImportedAccounts = imported;
+            saveDB();
+            document.getElementById('excel-paste-area').value = '';
+            showToast(`นำเข้าและสร้างบัญชีสำเร็จ ${imported.length} คน!`);
+            render();
+        }
+
+        // ==========================================
+        // 4. AUTH & NAVIGATION (LOGIN ONLY)
+        // ==========================================
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value.trim();
+            const user = state.db.users.find(u => u.username === username && u.password === password);
+            if (!user) {
+                showToast('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (กรุณาติดต่อแอดมินหากยังไม่มีบัญชี)', 'error');
+                return;
+            }
+            state.currentUser = user;
+            state.view = 'lobby';
+            showToast(`ยินดีต้อนรับ ${user.fullName} (${getRoleLabel(user.role)})`);
+            render();
+        }
+
+        function handleLogout() {
+            state.currentUser = null;
+            state.selectedRoomId = null;
+            state.view = 'login';
+            showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+            render();
+        }
+
+        function goToLobby() { state.view = 'lobby'; state.selectedRoomId = null; render(); }
+        function goToAdmin() { if (state.currentUser?.role === 'admin') { state.view = 'admin'; render(); } }
+        function enterRoom(roomId) {
+            if (state.currentUser.role !== 'admin' && state.currentUser.roomId !== roomId) {
+                showToast('คุณไม่มีสิทธิ์เข้าใช้งานห้องเรียนนี้', 'error');
+                return;
+            }
+            state.selectedRoomId = roomId;
+            state.roomTab = 'attendance';
+            state.seatEditMode = 'book';
+            state.view = 'classroom';
+            render();
+        }
+
+        // ==========================================
+        // 5. ROLE ACTIONS (LEADER / DELETE / TEACHER / ADD USER)
+        // ==========================================
+        function toggleClassLeader(uid) {
+            const target = state.db.users.find(u => u.id === uid);
+            if (!target || !isStudentRole(target.role)) return;
+            if (!canManageRoom(state.currentUser, target.roomId)) {
+                showToast('เฉพาะแอดมินและครูประจำชั้นเท่านั้นที่แต่งตั้งหัวหน้าห้องได้', 'error');
+                return;
+            }
+            if (target.role === 'leader') {
+                target.role = 'student';
+                showToast(`ปลด ${target.fullName} ออกจากตำแหน่งหัวหน้าห้องแล้ว`, 'info');
+            } else {
+                target.role = 'leader';
+                showToast(`แต่งตั้ง ${target.fullName} เป็นหัวหน้าห้องเรียบร้อยแล้ว!`, 'success');
+            }
+            saveDB();
+            render();
+        }
+
+        function deleteStudentFromRoom(uid) {
+            const target = state.db.users.find(u => u.id === uid);
+            if (!target) return;
+            if (!canManageRoom(state.currentUser, target.roomId)) {
+                showToast('คุณไม่มีสิทธิ์ลบนักเรียนในห้องนี้', 'error');
+                return;
+            }
+            askConfirm(
+                'ลบนักเรียนออกจากห้อง',
+                `ต้องการลบ "${target.fullName}" (เลขประจำตัว ${target.studentId || target.username}) ออกจากห้องเรียนและลบบัญชีผู้ใช้ใช่หรือไม่?`,
+                () => {
+                    state.db.users = state.db.users.filter(u => u.id !== uid);
+                    Object.values(state.db.seatMaps).forEach(map => {
+                        map.seats.forEach(s => {
+                            if (s.userId === uid) { s.userId = null; s.userName = ''; s.avatar = ''; }
+                        });
+                    });
+                    saveDB();
+                    showToast(`ลบนักเรียน ${target.fullName} ออกจากห้องเรียบร้อยแล้ว`, 'info');
+                    render();
+                }
+            );
+        }
+
+        function createTeacherAccount(e) {
+            e.preventDefault();
+            if (state.currentUser?.role !== 'admin') return;
+            const fullName = document.getElementById('new-teacher-name').value.trim();
+            const username = document.getElementById('new-teacher-user').value.trim();
+            const password = document.getElementById('new-teacher-pass').value.trim();
+            const roomId = document.getElementById('new-teacher-room').value;
+
+            if (!fullName || !username || !password) {
+                showToast('กรุณากรอกข้อมูลครูประจำชั้นให้ครบถ้วน', 'warning');
+                return;
+            }
+            if (state.db.users.some(u => u.username === username)) {
+                showToast(`Username "${username}" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น`, 'error');
+                return;
+            }
+            state.db.users.push({
+                id: 'u_teacher_' + Date.now(), username, password, studentId: username,
+                studentNo: 0, fullName, role: 'teacher', roomId, avatar: ''
+            });
+            saveDB();
+            showToast(`สร้างบัญชีครูประจำชั้น "${fullName}" (${getRoom(roomId)?.name || '-'}) สำเร็จ!`);
+            render();
+        }
+
+        function createSingleUserByAdmin(e) {
+            e.preventDefault();
+            if (state.currentUser?.role !== 'admin') return;
+            const fullName = document.getElementById('adm-user-name').value.trim();
+            const studentNo = parseInt(document.getElementById('adm-user-no').value) || 0;
+            const username = document.getElementById('adm-user-id').value.trim();
+            const password = document.getElementById('adm-user-pass').value.trim() || username;
+            const role = document.getElementById('adm-user-role').value;
+            const roomId = role === 'admin' ? 'ALL' : document.getElementById('adm-user-room').value;
+
+            if (!fullName || !username) { showToast('กรุณากรอกชื่อและเลขประจำตัว/Username', 'warning'); return; }
+            if (state.db.users.some(u => u.username === username)) {
+                showToast(`Username "${username}" มีอยู่ในระบบแล้ว`, 'error');
+                return;
+            }
+            state.db.users.push({
+                id: 'u_' + Date.now(), username, password, studentId: username,
+                studentNo: (role === 'admin' || role === 'teacher') ? 0 : (studentNo || 1),
+                fullName, role, roomId, avatar: ''
+            });
+            saveDB();
+            showToast(`เพิ่มบัญชี "${fullName}" เรียบร้อยแล้ว!`);
+            render();
+        }
+
+        function changeTeacherRoom(uid, newRoomId) {
+            if (state.currentUser?.role !== 'admin') return;
+            const teacher = state.db.users.find(u => u.id === uid && u.role === 'teacher');
+            if (!teacher) return;
+            teacher.roomId = newRoomId;
+            saveDB();
+            showToast(`เปลี่ยนห้องประจำชั้นของ ${teacher.fullName} เป็น ${getRoom(newRoomId)?.name || '-'} แล้ว`);
+            render();
+        }
+
+        function deleteTeacherAccount(uid) {
+            if (state.currentUser?.role !== 'admin') return;
+            const teacher = state.db.users.find(u => u.id === uid && u.role === 'teacher');
+            if (!teacher) return;
+            askConfirm('ลบบัญชีครูประจำชั้น', `ต้องการลบบัญชีครูประจำชั้น "${teacher.fullName}" ใช่หรือไม่?`, () => {
+                state.db.users = state.db.users.filter(u => u.id !== uid);
+                saveDB();
+                showToast(`ลบบัญชีครูประจำชั้น ${teacher.fullName} เรียบร้อยแล้ว`, 'info');
+                render();
+            });
+        }
+
+        // ==========================================
+        // 6. ROOM BANNER EDIT MODAL
+        // ==========================================
+        function openEditRoomModal(roomId) {
+            const room = getRoom(roomId);
+            if (!room) return;
+            document.getElementById('edit-room-id').value = room.id;
+            document.getElementById('edit-room-name').value = room.name;
+            document.getElementById('edit-room-desc').value = room.description || '';
+            state.tempRoomBanner = room.banner || '';
+            updateRoomBannerPreview(state.tempRoomBanner);
+            const m = document.getElementById('edit-room-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeEditRoomModal() {
+            const m = document.getElementById('edit-room-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+        function updateRoomBannerPreview(src) {
+            const img = document.getElementById('edit-room-preview');
+            const ph = document.getElementById('edit-room-ph');
+            if (src) { img.src = src; img.classList.remove('hidden'); ph.classList.add('hidden'); }
+            else { img.classList.add('hidden'); ph.classList.remove('hidden'); }
+        }
+        function handleRoomBannerFile(e) {
+            readImageBase64(e.target.files[0], b64 => {
+                state.tempRoomBanner = b64;
+                updateRoomBannerPreview(b64);
+            });
+        }
+        function clearRoomBanner() { state.tempRoomBanner = ''; updateRoomBannerPreview(''); }
+        function saveRoomEdit(e) {
+            e.preventDefault();
+            const room = getRoom(document.getElementById('edit-room-id').value);
+            if (!room) return;
+            room.name = document.getElementById('edit-room-name').value.trim();
+            room.description = document.getElementById('edit-room-desc').value.trim();
+            room.banner = state.tempRoomBanner;
+            saveDB();
+            closeEditRoomModal();
+            showToast('บันทึกข้อมูลห้องเรียนเรียบร้อยแล้ว!');
+            render();
+        }
+
+        // ==========================================
+        // 7. RENDER VIEWS
+        // ==========================================
+        function render() {
+            const app = document.getElementById('app');
+            if (!app) return;
+            if (state.view === 'login') app.innerHTML = renderAuthView();
+            else if (state.view === 'lobby') app.innerHTML = renderNavbar() + renderLobbyView();
+            else if (state.view === 'classroom') app.innerHTML = renderNavbar() + renderClassroomView();
+            else if (state.view === 'admin') app.innerHTML = renderNavbar() + renderAdminView();
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        }
+        window.renderApp = render;
+
+        function renderNavbar() {
+            const u = state.currentUser;
+            const roomName = u.role === 'admin' ? 'ทุกห้องเรียน' : (getRoom(u.roomId)?.name || '-');
+            return `
+                <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-3 cursor-pointer" onclick="goToLobby()">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white flex items-center justify-center shadow-md">
+                                <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                            </div>
+                            <div class="hidden sm:block leading-tight">
+                                <div class="font-bold text-slate-800">ห้องเรียนออนไลน์ <span class="text-indigo-600">by a to</span></div>
+                                <div class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                                    <span>ระบบจัดการเรียนรู้ครบวงจร</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                                        window.cloudStatus === 'online' ? 'bg-emerald-100 text-emerald-700' :
+                                        window.cloudStatus === 'connecting' ? 'bg-amber-100 text-amber-700' :
+                                        window.cloudStatus === 'error' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'
+                                    }">${
+                                        window.cloudStatus === 'online' ? 'ออนไลน์ (Sync)' :
+                                        window.cloudStatus === 'connecting' ? 'กำลังเชื่อมต่อ...' :
+                                        window.cloudStatus === 'error' ? 'เชื่อมต่อขัดข้อง' : 'ออฟไลน์'
+                                    }</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 sm:gap-3">
+                            ${u.role === 'admin' ? `
+                                <button onclick="goToAdmin()" class="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs sm:text-sm font-medium transition">
+                                    <i data-lucide="shield-check" class="w-4 h-4"></i> จัดการระบบ (แอดมิน)
+                                </button>
+                            ` : ''}
+                            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                                <div class="w-8 h-8 rounded-lg ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : u.role === 'teacher' ? 'bg-teal-100 text-teal-700' : u.role === 'leader' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700'} flex items-center justify-center font-bold text-sm">
+                                    ${u.fullName.charAt(0)}
+                                </div>
+                                <div class="hidden sm:block leading-tight">
+                                    <div class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">${u.fullName}</div>
+                                    <div class="text-[11px] text-slate-500">${getRoleLabel(u.role)} • ${roomName}</div>
+                                </div>
+                            </div>
+                            <button onclick="handleLogout()" class="flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs sm:text-sm font-medium transition">
+                                <i data-lucide="log-out" class="w-4 h-4"></i> <span class="hidden md:inline">ออก</span>
+                            </button>
+                        </div>
+                    </div>
+                </header>
+            `;
+        }
+
+        function renderAuthView() {
+            return `
+                <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-sky-50">
+                    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden fade-in">
+                        <div class="bg-gradient-to-r from-indigo-600 to-blue-600 p-7 text-center text-white">
+                            <div class="w-16 h-16 bg-white/20 backdrop-blur rounded-2xl flex items-center justify-center mx-auto mb-3 shadow">
+                                <i data-lucide="graduation-cap" class="w-9 h-9"></i>
+                            </div>
+                            <h1 class="text-2xl font-bold">ห้องเรียนออนไลน์ by a to</h1>
+                            <p class="text-indigo-100 text-sm mt-1">ระบบจัดการห้องเรียนสำหรับนักเรียน ครู และแอดมิน</p>
+                        </div>
+
+                        <div class="p-6">
+                            <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex items-center gap-2">
+                                <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-amber-600"></i>
+                                <span><b>ทุกบัญชีต้องเพิ่มโดยแอดมินเท่านั้น</b> (ไม่มีระบบสมัครสมาชิกเอง)</span>
+                            </div>
+
+                            <form onsubmit="handleLogin(event)" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อผู้ใช้ / เลขประจำตัวนักเรียน</label>
+                                    <input id="login-username" required placeholder="กรอกชื่อผู้ใช้หรือเลขประจำตัว" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่าน</label>
+                                    <input id="login-password" type="password" required placeholder="กรอกรหัสผ่าน" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md transition">เข้าสู่ระบบ</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLobbyView() {
+            const u = state.currentUser;
+            const rooms = u.role === 'admin' ? state.db.classrooms : state.db.classrooms.filter(r => r.id === u.roomId);
+            return `
+                <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">เลือกห้องเรียน</h2>
+                            <p class="text-sm text-slate-500 mt-1">${u.role === 'admin' ? 'แอดมินสามารถเข้าถึงและจัดการได้ทุกห้องเรียน' : 'แสดงเฉพาะห้องเรียนของคุณ (สามารถกดเปลี่ยนรูปหน้าปกห้องได้)'}</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 ${rooms.length === 1 ? 'max-w-4xl mx-auto' : 'lg:grid-cols-2'} gap-8">
+                        ${rooms.map(r => {
+                            const count = state.db.users.filter(usr => isStudentRole(usr.role) && usr.roomId === r.id).length;
+                            const teachers = getRoomTeachers(r.id);
+                            const teacherNames = teachers.length > 0 ? teachers.map(t => t.fullName).join(', ') : 'ยังไม่ระบุครูประจำชั้น';
+                            return `
+                                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 flex flex-col group">
+                                    <div onclick="enterRoom('${r.id}')" class="h-60 sm:h-72 relative cursor-pointer overflow-hidden ${r.banner ? 'bg-slate-900' : 'bg-gradient-to-br from-indigo-600 via-blue-600 to-sky-500'}">
+                                        ${r.banner ? `<img src="${r.banner}" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500">` : ''}
+                                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/25 to-transparent"></div>
+                                        <button onclick="event.stopPropagation(); openEditRoomModal('${r.id}')" class="absolute top-4 right-4 px-3.5 py-2 bg-white/95 hover:bg-white text-slate-800 rounded-xl text-xs font-semibold shadow-md flex items-center gap-1.5 transition">
+                                            <i data-lucide="camera" class="w-4 h-4 text-indigo-600"></i> เปลี่ยนรูปหน้าปก
+                                        </button>
+                                        <div class="absolute bottom-5 left-6 right-6 text-white">
+                                            <h3 class="text-3xl sm:text-4xl font-bold drop-shadow">ห้อง ${r.name}</h3>
+                                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm text-slate-100">
+                                                <span class="inline-flex items-center gap-1.5"><i data-lucide="user-check" class="w-4 h-4 text-teal-300"></i> ครูประจำชั้น: <b>${teacherNames}</b></span>
+                                                <span class="inline-flex items-center gap-1.5"><i data-lucide="users" class="w-4 h-4 text-sky-300"></i> นักเรียน ${count} คน</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <p class="text-sm text-slate-600">${r.description || ''}</p>
+                                        <button onclick="enterRoom('${r.id}')" class="shrink-0 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                                            เข้าสู่ห้องเรียน <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </main>
+            `;
+        }
+
+        // --- CLASSROOM VIEW (6 TABS) ---
+        function switchRoomTab(tab) { state.roomTab = tab; render(); }
+
+        function renderClassroomView() {
+            const room = getRoom(state.selectedRoomId);
+            if (!room) { goToLobby(); return ''; }
+            const teachers = getRoomTeachers(room.id);
+            const teacherNames = teachers.length > 0 ? teachers.map(t => t.fullName).join(', ') : 'ยังไม่ระบุ';
+
+            const tabs = [
+                { id: 'attendance', label: '1. เช็คชื่อ', icon: 'check-square' },
+                { id: 'seats', label: '2. จองที่นั่งตามรูป', icon: 'map-pin' },
+                { id: 'notes', label: '3. สรุปฟรี/การเรียน', icon: 'book-open' },
+                { id: 'gallery', label: '4. รูปภาพ', icon: 'image' },
+                { id: 'schedule', label: '5. ตารางเรียน', icon: 'calendar-days' },
+                { id: 'duties', label: '6. ตารางเวร & เขตรับผิดชอบ', icon: 'sparkles' }
+            ];
+
+            let body = '';
+            if (state.roomTab === 'attendance') body = renderAttendanceTab(room);
+            else if (state.roomTab === 'seats') body = renderSeatsTab(room);
+            else if (state.roomTab === 'notes') body = renderNotesTab(room);
+            else if (state.roomTab === 'gallery') body = renderGalleryTab(room);
+            else if (state.roomTab === 'schedule') body = renderScheduleTab(room);
+            else if (state.roomTab === 'duties') body = renderDutiesTab(room);
+
+            return `
+                <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 fade-in flex-1">
+                    <div class="rounded-3xl overflow-hidden shadow-md mb-6 relative ${room.banner ? 'bg-slate-900' : 'bg-gradient-to-r from-indigo-600 to-blue-600'}">
+                        ${room.banner ? `<img src="${room.banner}" class="w-full h-full object-cover opacity-50 absolute inset-0">` : ''}
+                        <div class="relative z-10 p-6 sm:p-8 text-white bg-gradient-to-r from-slate-950/75 to-transparent">
+                            <div class="flex flex-wrap justify-between gap-2 mb-3">
+                                <button onclick="goToLobby()" class="inline-flex items-center gap-1.5 text-xs bg-white/20 hover:bg-white/30 backdrop-blur px-3 py-1.5 rounded-lg">
+                                    <i data-lucide="arrow-left" class="w-4 h-4"></i> ย้อนกลับหน้าเลือกห้อง
+                                </button>
+                                <button onclick="openEditRoomModal('${room.id}')" class="inline-flex items-center gap-1.5 text-xs bg-white text-slate-800 font-semibold px-3 py-1.5 rounded-lg shadow">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5 text-indigo-600"></i> แก้ไขรูปปกห้อง
+                                </button>
+                            </div>
+                            <h2 class="text-3xl font-bold">ห้องเรียน ${room.name}</h2>
+                            <p class="text-teal-200 text-sm mt-1 flex items-center gap-1.5"><i data-lucide="user-check" class="w-4 h-4"></i> ครูประจำชั้น: <b>${teacherNames}</b></p>
+                            <p class="text-slate-200 text-sm mt-1">${room.description || ''}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 overflow-x-auto pb-2 mb-5 no-scrollbar">
+                        ${tabs.map(t => `
+                            <button onclick="switchRoomTab('${t.id}')" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition shrink-0 ${
+                                state.roomTab === t.id ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                            }">
+                                <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                        ${body}
+                    </div>
+                </main>
+            `;
+        }
+
+        // --- TAB 1: ATTENDANCE ---
+        function setAtt(uid, st) {
+            const r = state.selectedRoomId, d = state.attendanceDate;
+            if (!state.db.attendance[r]) state.db.attendance[r] = {};
+            if (!state.db.attendance[r][d]) state.db.attendance[r][d] = {};
+            state.db.attendance[r][d][uid] = st;
+            render();
+        }
+        function saveAtt() { saveDB(); showToast(`บันทึกการเช็คชื่อวันที่ ${state.attendanceDate} เรียบร้อยแล้ว`); }
+
+        function renderAttendanceTab(room) {
+            const canManage = canManageRoom(state.currentUser, room.id);
+            const students = state.db.users
+                .filter(u => isStudentRole(u.role) && u.roomId === room.id)
+                .sort((a, b) => (a.studentNo || 999) - (b.studentNo || 999));
+            const dayData = state.db.attendance[room.id]?.[state.attendanceDate] || {};
+            const cnt = { present: 0, late: 0, absent: 0, leave: 0 };
+            students.forEach(s => cnt[dayData[s.id] || 'present']++);
+
+            return `
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="check-square" class="w-5 h-5 text-indigo-600"></i> 1. เช็คชื่อนักเรียน (เรียงตามเลขที่)
+                            </h3>
+                            ${canManage ? `<p class="text-xs text-teal-700 mt-0.5">คุณมีสิทธิ์แต่งตั้ง/ปลดหัวหน้าห้อง และลบนักเรียนออกจากห้องได้</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="date" value="${state.attendanceDate}" onchange="state.attendanceDate=this.value; render();" class="px-3 py-1.5 border rounded-xl text-sm bg-slate-50">
+                            <button onclick="saveAtt()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl flex items-center gap-1.5">
+                                <i data-lucide="save" class="w-4 h-4"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center"><div class="text-2xl font-bold text-emerald-700">${cnt.present}</div><div class="text-xs text-emerald-600">มาเรียน</div></div>
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center"><div class="text-2xl font-bold text-amber-700">${cnt.late}</div><div class="text-xs text-amber-600">สาย</div></div>
+                        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-center"><div class="text-2xl font-bold text-rose-700">${cnt.absent}</div><div class="text-xs text-rose-600">ขาด</div></div>
+                        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-center"><div class="text-2xl font-bold text-sky-700">${cnt.leave}</div><div class="text-xs text-sky-600">ลา</div></div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-sm text-left min-w-[720px]">
+                            <thead class="bg-slate-50 border-b text-slate-700 font-semibold">
+                                <tr>
+                                    <th class="px-4 py-3 w-16 text-center">เลขที่</th>
+                                    <th class="px-4 py-3 w-28">เลขประจำตัว</th>
+                                    <th class="px-4 py-3">ชื่อ-นามสกุล</th>
+                                    <th class="px-4 py-3 text-center">สถานะ (มา/สาย/ขาด/ลา)</th>
+                                    <th class="px-4 py-3 text-center">ตำแหน่ง</th>
+                                    ${canManage ? `<th class="px-4 py-3 text-center">จัดการ</th>` : ''}
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${students.map((s, i) => {
+                                    const st = dayData[s.id] || 'present';
+                                    return `
+                                        <tr class="hover:bg-slate-50 ${s.role === 'leader' ? 'bg-amber-50/40' : ''}">
+                                            <td class="px-4 py-3 text-center font-bold text-slate-600">${s.studentNo || i + 1}</td>
+                                            <td class="px-4 py-3 font-mono text-indigo-700">${s.studentId || s.username}</td>
+                                            <td class="px-4 py-3 font-medium text-slate-800">${s.fullName}</td>
+                                            <td class="px-4 py-3">
+                                                <div class="flex justify-center gap-1.5 flex-wrap">
+                                                    <button onclick="setAtt('${s.id}','present')" class="px-2.5 py-1 rounded-lg text-xs border font-medium ${st==='present'?'bg-emerald-600 text-white border-emerald-600':'bg-white text-slate-600'}">มา</button>
+                                                    <button onclick="setAtt('${s.id}','late')" class="px-2.5 py-1 rounded-lg text-xs border font-medium ${st==='late'?'bg-amber-500 text-white border-amber-500':'bg-white text-slate-600'}">สาย</button>
+                                                    <button onclick="setAtt('${s.id}','absent')" class="px-2.5 py-1 rounded-lg text-xs border font-medium ${st==='absent'?'bg-rose-600 text-white border-rose-600':'bg-white text-slate-600'}">ขาด</button>
+                                                    <button onclick="setAtt('${s.id}','leave')" class="px-2.5 py-1 rounded-lg text-xs border font-medium ${st==='leave'?'bg-sky-500 text-white border-sky-500':'bg-white text-slate-600'}">ลา</button>
+                                                </div>
+                                            </td>
+                                            <td class="px-4 py-3 text-center">${getRoleBadge(s.role)}</td>
+                                            ${canManage ? `
+                                                <td class="px-4 py-3">
+                                                    <div class="flex items-center justify-center gap-1.5">
+                                                        <button onclick="toggleClassLeader('${s.id}')" title="${s.role==='leader'?'ปลดจากหัวหน้าห้อง':'แต่งตั้งเป็นหัวหน้าห้อง'}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1 transition ${
+                                                            s.role === 'leader' ? 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700'
+                                                        }">
+                                                            <i data-lucide="crown" class="w-3.5 h-3.5"></i> ${s.role==='leader'?'ปลด':'ตั้งหัวหน้า'}
+                                                        </button>
+                                                        <button onclick="deleteStudentFromRoom('${s.id}')" title="ลบนักเรียนออกจากห้อง" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition">
+                                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            ` : ''}
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                        ${students.length === 0 ? `<div class="p-8 text-center text-slate-400 text-sm">ยังไม่มีรายชื่อนักเรียนในห้องนี้ สามารถนำเข้าได้ที่หน้าแอดมิน</div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- TAB 2: SEATS ON IMAGE ---
+        function ensureSeatMap(roomId) {
+            if (!state.db.seatMaps[roomId]) state.db.seatMaps[roomId] = { bgImage: '', isOpen: false, openTime: '', seats: [] };
+            if (typeof state.db.seatMaps[roomId].isOpen === 'undefined') state.db.seatMaps[roomId].isOpen = false;
+            if (typeof state.db.seatMaps[roomId].openTime === 'undefined') state.db.seatMaps[roomId].openTime = '';
+            if (!Array.isArray(state.db.seatMaps[roomId].seats)) state.db.seatMaps[roomId].seats = [];
+            return state.db.seatMaps[roomId];
+        }
+        function isSeatBookingCurrentlyOpen(map) {
+            if (map.isOpen) return true;
+            if (map.openTime) {
+                const now = new Date();
+                const openDate = new Date(map.openTime);
+                if (!isNaN(openDate.getTime()) && now >= openDate) return true;
+            }
+            return false;
+        }
+        function setSeatBookingOpen(open) {
+            if (!canManageRoom(state.currentUser, state.selectedRoomId)) return;
+            const map = ensureSeatMap(state.selectedRoomId);
+            map.isOpen = open;
+            if (!open) map.openTime = '';
+            saveDB();
+            showToast(open ? 'เปิดระบบจองที่นั่งทันทีเรียบร้อยแล้ว!' : 'ปิดระบบจองที่นั่งเรียบร้อยแล้ว!', open ? 'success' : 'info');
+            render();
+        }
+        function saveSeatOpenTime() {
+            if (!canManageRoom(state.currentUser, state.selectedRoomId)) return;
+            const val = document.getElementById('seat-open-time-input')?.value;
+            if (!val) {
+                showToast('กรุณาเลือกวันและเวลาที่ต้องการเปิดจอง', 'warning');
+                return;
+            }
+            const map = ensureSeatMap(state.selectedRoomId);
+            map.openTime = val;
+            map.isOpen = false;
+            saveDB();
+            showToast('ตั้งเวลาเปิดจองที่นั่งอัตโนมัติเรียบร้อยแล้ว!');
+            render();
+        }
+        function clearSeatOpenTime() {
+            if (!canManageRoom(state.currentUser, state.selectedRoomId)) return;
+            const map = ensureSeatMap(state.selectedRoomId);
+            map.openTime = '';
+            saveDB();
+            showToast('ล้างเวลาที่ตั้งไว้แล้ว', 'info');
+            render();
+        }
+        function updateSeatClock() {
+            const clockEl = document.getElementById('seat-live-clock');
+            const cdEl = document.getElementById('seat-countdown');
+            if (!clockEl && !cdEl) return;
+            const now = new Date();
+            if (clockEl) {
+                clockEl.textContent = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+            if (cdEl && state.view === 'classroom' && state.roomTab === 'seats' && state.selectedRoomId) {
+                const map = ensureSeatMap(state.selectedRoomId);
+                if (map.isOpen) {
+                    cdEl.textContent = 'เปิดให้จองที่นั่งแล้ว';
+                    return;
+                }
+                if (map.openTime) {
+                    const target = new Date(map.openTime);
+                    const diff = target - now;
+                    if (diff <= 0) {
+                        cdEl.textContent = 'ถึงเวลาเปิดจองแล้ว!';
+                        map.isOpen = true;
+                        saveDB();
+                        render();
+                        return;
+                    }
+                    const hrs = Math.floor(diff / 3600000);
+                    const mins = Math.floor((diff % 3600000) / 60000);
+                    const secs = Math.floor((diff % 60000) / 1000);
+                    cdEl.textContent = `อีก ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                } else {
+                    cdEl.textContent = 'ปิดจองชั่วคราว';
+                }
+            }
+        }
+        function handleSeatBgUpload(e) {
+            readImageBase64(e.target.files[0], b64 => {
+                ensureSeatMap(state.selectedRoomId).bgImage = b64;
+                saveDB();
+                showToast('อัปโหลดรูปผังห้องเรียนสำเร็จ!');
+                render();
+            });
+        }
+        function handleSeatCanvasClick(event) {
+            if (state.seatEditMode !== 'add') return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const x = Math.round(((event.clientX - rect.left) / rect.width) * 100);
+            const y = Math.round(((event.clientY - rect.top) / rect.height) * 100);
+            const map = ensureSeatMap(state.selectedRoomId);
+            const nextNum = map.seats.length + 1;
+            map.seats.push({ id: 'seat_' + Date.now(), label: 'T' + nextNum, x, y, userId: null, userName: '', avatar: '' });
+            saveDB();
+            showToast(`เพิ่มจุดที่นั่ง T${nextNum} แล้ว`);
+            render();
+        }
+        function handleSeatPinClick(event, seatId) {
+            event.stopPropagation();
+            const map = ensureSeatMap(state.selectedRoomId);
+            const seat = map.seats.find(s => s.id === seatId);
+            if (!seat) return;
+            const u = state.currentUser;
+            const canManage = canManageRoom(u, state.selectedRoomId);
+            const bookingOpen = isSeatBookingCurrentlyOpen(map);
+
+            if (state.seatEditMode === 'delete') {
+                if (!canManage) return;
+                map.seats = map.seats.filter(s => s.id !== seatId);
+                saveDB();
+                showToast('ลบจุดที่นั่งแล้ว', 'info');
+                render();
+                return;
+            }
+            if (!bookingOpen && !canManage) {
+                showToast('ระบบจองที่นั่งยังปิดอยู่ กรุณารอแอดมินเปิดหรือถึงเวลาที่กำหนด', 'warning');
+                return;
+            }
+            if (seat.userId) {
+                if (seat.userId === u.id || canManage) {
+                    seat.userId = null; seat.userName = ''; seat.avatar = '';
+                    saveDB(); showToast('ยกเลิกการจองที่นั่งแล้ว', 'info'); render();
+                } else {
+                    showToast(`ที่นั่งนี้จองโดย ${seat.userName} แล้ว`, 'warning');
+                }
+            } else {
+                if (isStudentRole(u.role)) {
+                    map.seats.forEach(s => { if (s.userId === u.id) { s.userId = null; s.userName = ''; s.avatar = ''; } });
+                }
+                seat.userId = u.id;
+                seat.userName = u.fullName;
+                seat.avatar = u.avatar || '';
+                saveDB(); showToast(`จองที่นั่ง ${seat.label} สำเร็จ!`); render();
+            }
+        }
+        function renderSeatsTab(room) {
+            const map = ensureSeatMap(room.id);
+            const canManage = canManageRoom(state.currentUser, room.id);
+            const bookingOpen = isSeatBookingCurrentlyOpen(map);
+            const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const openTimeDisplay = map.openTime ? new Date(map.openTime).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' น.' : '';
+            return `
+                <div>
+                    <!-- นาฬิกาเรียลไทม์ + สถานะการเปิดจอง -->
+                    <div class="mb-4 p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${bookingOpen ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center ${bookingOpen ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}">
+                                <i data-lucide="${bookingOpen ? 'unlock' : 'lock'}" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="font-bold text-sm ${bookingOpen ? 'text-emerald-900' : 'text-amber-900'}">
+                                    ${bookingOpen ? 'เปิดให้จองที่นั่งแล้ว' : 'ปิดระบบจองที่นั่งชั่วคราว'}
+                                </div>
+                                <div class="text-xs ${bookingOpen ? 'text-emerald-700' : 'text-amber-700'}">
+                                    ${openTimeDisplay ? `กำหนดเปิดอัตโนมัติ: <b>${openTimeDisplay}</b>` : 'รอแอดมินหรือครูประจำชั้นเปิดระบบ'}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="px-3.5 py-2 bg-white rounded-xl border border-slate-200 shadow-sm text-center min-w-[115px]">
+                                <div class="text-[10px] text-slate-400 font-medium">เวลาปัจจุบัน</div>
+                                <div id="seat-live-clock" class="font-mono font-bold text-slate-800 text-sm">${nowStr}</div>
+                            </div>
+                            ${!bookingOpen ? `
+                                <div class="px-3.5 py-2 bg-amber-600 text-white rounded-xl shadow-sm text-center min-w-[140px]">
+                                    <div class="text-[10px] text-amber-100 font-medium">สถานะเวลาเปิด</div>
+                                    <div id="seat-countdown" class="font-mono font-bold text-sm">${map.openTime ? 'กำลังคำนวณ...' : 'ยังไม่กำหนดเวลา'}</div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- แผงควบคุมสำหรับแอดมิน / ครูประจำชั้น -->
+                    ${canManage ? `
+                        <div class="mb-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                                    <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i> ตั้งเวลาเปิดจอง:
+                                </span>
+                                <input id="seat-open-time-input" type="datetime-local" value="${map.openTime || ''}" class="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-mono">
+                                <button onclick="saveSeatOpenTime()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold">บันทึกเวลาเปิด</button>
+                                ${map.openTime ? `<button onclick="clearSeatOpenTime()" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-medium">ล้างเวลา</button>` : ''}
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${bookingOpen
+                                    ? `<button onclick="setSeatBookingOpen(false)" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm"><i data-lucide="lock" class="w-3.5 h-3.5"></i> ปิดจองทันที</button>`
+                                    : `<button onclick="setSeatBookingOpen(true)" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm"><i data-lucide="unlock" class="w-3.5 h-3.5"></i> เปิดจองทันที</button>`
+                                }
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="map-pin" class="w-5 h-5 text-indigo-600"></i> 2. จองที่นั่งตามรูปผังห้องเรียน
+                            </h3>
+                            <p class="text-xs text-slate-500">อัปโหลดรูปผังห้อง/โต๊ะจริง แล้วกดวางจุดที่นั่งบนรูปเพื่อให้นักเรียนคลิกจอง</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="cursor-pointer px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-xl flex items-center gap-1.5">
+                                <i data-lucide="upload" class="w-4 h-4"></i> อัปโหลดรูปผังห้อง
+                                <input type="file" accept="image/*" class="hidden" onchange="handleSeatBgUpload(event)">
+                            </label>
+                            <button onclick="state.seatEditMode='book'; render();" class="px-3 py-2 text-xs font-medium rounded-xl border ${state.seatEditMode==='book'?'bg-indigo-600 text-white border-indigo-600':'bg-white text-slate-600'}">โหมดจองที่นั่ง</button>
+                            ${canManage ? `
+                                <button onclick="state.seatEditMode='add'; render();" class="px-3 py-2 text-xs font-medium rounded-xl border ${state.seatEditMode==='add'?'bg-emerald-600 text-white border-emerald-600':'bg-white text-slate-600'}">+ เพิ่มจุดที่นั่ง</button>
+                                <button onclick="state.seatEditMode='delete'; render();" class="px-3 py-2 text-xs font-medium rounded-xl border ${state.seatEditMode==='delete'?'bg-rose-600 text-white border-rose-600':'bg-white text-slate-600'}">ลบจุดที่นั่ง</button>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    ${state.seatEditMode === 'add' ? `<div class="mb-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800">💡 <b>โหมดเพิ่มจุด:</b> คลิกตรงตำแหน่งโต๊ะบนรูปภาพด้านล่างเพื่อวางจุดที่นั่งใหม่</div>` : ''}
+                    ${state.seatEditMode === 'delete' ? `<div class="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">💡 <b>โหมดลบจุด:</b> คลิกที่จุดที่นั่งบนรูปภาพเพื่อลบออก</div>` : ''}
+
+                    <div onclick="handleSeatCanvasClick(event)" class="relative w-full aspect-[16/9] min-h-[320px] rounded-2xl overflow-hidden border-2 ${state.seatEditMode==='add'?'border-emerald-400 cursor-crosshair':'border-slate-200'} bg-slate-100 select-none">
+                        ${map.bgImage
+                            ? `<img src="${map.bgImage}" class="w-full h-full object-contain pointer-events-none">`
+                            : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-400 p-6 text-center pointer-events-none">
+                                <div class="w-full max-w-md bg-slate-800 text-white py-2 rounded-xl text-xs font-semibold mb-8">กระดานหน้าชั้นเรียน / โต๊ะคุณครู</div>
+                                <i data-lucide="image" class="w-10 h-10 mb-2 opacity-40"></i>
+                                <p class="text-sm">ยังไม่ได้อัปโหลดรูปผังห้อง (สามารถกดปุ่ม "อัปโหลดรูปผังห้อง" ด้านบน หรือวางจุดบนพื้นหลังนี้ได้เลย)</p>
+                               </div>`
+                        }
+                        ${map.seats.map(s => {
+                            const booked = !!s.userId;
+                            const isMine = s.userId === state.currentUser.id;
+                            const shortName = s.userName ? s.userName.replace(/^ด\.ช\.|^ด\.ญ\./,'').trim().split(' ')[0] : 'ว่าง';
+                            return `
+                                <button onclick="handleSeatPinClick(event,'${s.id}')" style="left:${s.x}%; top:${s.y}%;" class="seat-pin absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl border-2 shadow-lg flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${
+                                    isMine ? 'bg-indigo-600 text-white border-white' : booked ? 'bg-rose-600 text-white border-white' : 'bg-white/95 text-emerald-700 border-emerald-500'
+                                }">
+                                    <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${booked?'bg-white/25 text-white':'bg-emerald-100 text-emerald-700'}">
+                                        ${booked ? shortName.charAt(0) : s.label}
+                                    </span>
+                                    <span>${booked ? shortName : s.label + ' (ว่าง)'}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- TAB 3: STUDY NOTES ---
+        function handleNoteFile(e) {
+            readImageBase64(e.target.files[0], b64 => {
+                state.tempNoteImg = b64;
+                document.getElementById('note-img-status').textContent = '✓ แนบรูปแล้ว';
+            });
+        }
+        function handleNoteAttachment(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 4 * 1024 * 1024) {
+                showToast('กรุณาเลือกไฟล์ขนาดไม่เกิน 4 MB (เพื่อป้องกันพื้นที่เบราว์เซอร์เต็ม)', 'warning');
+                e.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = ev => {
+                state.tempNoteFile = {
+                    name: file.name,
+                    size: file.size,
+                    type: file.type || 'application/octet-stream',
+                    data: ev.target.result
+                };
+                const statusEl = document.getElementById('note-file-status');
+                if (statusEl) statusEl.textContent = `✓ ${file.name} (${formatFileSize(file.size)})`;
+            };
+            reader.readAsDataURL(file);
+        }
+        function formatFileSize(bytes) {
+            if (!bytes) return '0 B';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+        function addNote(e) {
+            e.preventDefault();
+            const title = document.getElementById('note-title').value.trim();
+            const content = document.getElementById('note-content').value.trim();
+            state.db.notes.unshift({
+                id: 'n_' + Date.now(), roomId: state.selectedRoomId, title, content,
+                author: state.currentUser.fullName, date: new Date().toISOString().split('T')[0],
+                image: state.tempNoteImg,
+                attachment: state.tempNoteFile || null
+            });
+            state.tempNoteImg = '';
+            state.tempNoteFile = null;
+            saveDB(); showToast('โพสต์สรุปการเรียนเรียบร้อยแล้ว!'); render();
+        }
+        function deleteNote(nid) {
+            askConfirm('ลบโน้ตสรุป', 'ต้องการลบโน้ตสรุปบทเรียนนี้ใช่หรือไม่?', () => {
+                state.db.notes = state.db.notes.filter(n => n.id !== nid);
+                saveDB(); showToast('ลบโน้ตสรุปแล้ว', 'info'); render();
+            });
+        }
+        function renderNotesTab(room) {
+            const list = state.db.notes.filter(n => n.roomId === room.id);
+            return `
+                <div class="space-y-6">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="book-open" class="w-5 h-5 text-indigo-600"></i> 3. สรุปฟรี / การเรียน
+                    </h3>
+                    <form onsubmit="addNote(event)" class="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-4 space-y-3">
+                        <input id="note-title" required placeholder="หัวข้อสรุป เช่น สรุปคำศัพท์ภาษาอังกฤษ บทที่ 3" class="w-full px-3.5 py-2 rounded-xl border bg-white text-sm">
+                        <textarea id="note-content" required rows="3" placeholder="เขียนเนื้อหาสรุปบทเรียนที่นี่..." class="w-full px-3.5 py-2 rounded-xl border bg-white text-sm"></textarea>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="cursor-pointer px-3 py-1.5 bg-white hover:bg-slate-50 border rounded-xl text-xs font-medium flex items-center gap-1.5">
+                                    <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i> แนบรูปภาพ
+                                    <input type="file" accept="image/*" class="hidden" onchange="handleNoteFile(event)">
+                                </label>
+                                <span id="note-img-status" class="text-xs text-emerald-600 font-medium"></span>
+
+                                <label class="cursor-pointer px-3 py-1.5 bg-white hover:bg-slate-50 border border-indigo-200 text-indigo-700 rounded-xl text-xs font-medium flex items-center gap-1.5">
+                                    <i data-lucide="paperclip" class="w-4 h-4 text-indigo-600"></i> แนบไฟล์ (ทุกประเภท)
+                                    <input type="file" class="hidden" onchange="handleNoteAttachment(event)">
+                                </label>
+                                <span id="note-file-status" class="text-xs text-indigo-700 font-medium"></span>
+                            </div>
+                            <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl">โพสต์สรุป</button>
+                        </div>
+                    </form>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${list.map(n => `
+                            <div class="border border-slate-200 rounded-2xl p-4 bg-white space-y-2 relative">
+                                <div class="flex items-start justify-between gap-2">
+                                    <h4 class="font-bold text-slate-800">${n.title}</h4>
+                                    <button onclick="deleteNote('${n.id}')" class="text-rose-500 hover:bg-rose-50 p-1 rounded-lg shrink-0" title="ลบโน้ต"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                </div>
+                                ${n.image ? `<img src="${n.image}" onclick="openLightbox('${n.image}','${n.title}','${n.date}')" class="w-full h-44 object-cover rounded-xl cursor-pointer border">` : ''}
+                                <p class="text-sm text-slate-600 whitespace-pre-line">${n.content}</p>
+                                ${n.attachment ? `
+                                    <a href="${n.attachment.data}" download="${n.attachment.name}" class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 transition group">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                                                <i data-lucide="file-down" class="w-5 h-5"></i>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="text-xs font-semibold text-slate-800 truncate">${n.attachment.name}</div>
+                                                <div class="text-[11px] text-slate-500">${formatFileSize(n.attachment.size)} • คลิกเพื่อดาวน์โหลด</div>
+                                            </div>
+                                        </div>
+                                        <span class="px-2.5 py-1 bg-indigo-600 group-hover:bg-indigo-700 text-white text-[11px] font-medium rounded-lg shrink-0">ดาวน์โหลด</span>
+                                    </a>
+                                ` : ''}
+                                <div class="text-[11px] text-slate-400 pt-2 border-t">โดย ${n.author} • ${n.date}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- TAB 4: GALLERY ---
+        function handleGalleryFile(e) {
+            readImageBase64(e.target.files[0], b64 => {
+                state.tempGalleryImg = b64;
+                document.getElementById('gal-prev').src = b64;
+                document.getElementById('gal-prev').classList.remove('hidden');
+            });
+        }
+        function addGalleryPhoto(e) {
+            e.preventDefault();
+            const caption = document.getElementById('gal-cap').value.trim();
+            if (!state.tempGalleryImg) { showToast('กรุณาเลือกรูปภาพจากเครื่องก่อนอัปโหลด', 'warning'); return; }
+            state.db.gallery.unshift({
+                id: 'g_' + Date.now(), roomId: state.selectedRoomId, caption,
+                date: new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }),
+                url: state.tempGalleryImg
+            });
+            state.tempGalleryImg = '';
+            saveDB(); showToast('อัปโหลดรูปภาพเรียบร้อยแล้ว!'); render();
+        }
+        function renderGalleryTab(room) {
+            const list = state.db.gallery.filter(g => g.roomId === room.id);
+            return `
+                <div class="space-y-6">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="image" class="w-5 h-5 text-indigo-600"></i> 4. อัลบั้มรูปภาพประจำห้อง
+                    </h3>
+                    <form onsubmit="addGalleryPhoto(event)" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="gal-cap" required placeholder="คำบรรยายรูปภาพ..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border bg-white text-sm">
+                            <label class="cursor-pointer px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-xl flex items-center gap-1.5">
+                                <i data-lucide="upload" class="w-4 h-4"></i> เลือกรูปจากเครื่อง
+                                <input type="file" accept="image/*" class="hidden" onchange="handleGalleryFile(event)">
+                            </label>
+                            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-xl">บันทึกรูป</button>
+                        </div>
+                        <img id="gal-prev" class="hidden h-36 rounded-xl object-cover border">
+                    </form>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${list.map(g => `
+                            <div class="rounded-2xl overflow-hidden border border-slate-200 bg-white group cursor-pointer" onclick="openLightbox('${g.url}','${g.caption}','${g.date}')">
+                                <div class="aspect-video overflow-hidden bg-slate-100"><img src="${g.url}" class="w-full h-full object-cover group-hover:scale-105 transition"></div>
+                                <div class="p-3"><div class="font-medium text-sm text-slate-800">${g.caption}</div><div class="text-[11px] text-slate-400">${g.date}</div></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- TAB 5: SCHEDULE (UPLOAD IMAGE OVERRIDE) ---
+        function handleScheduleImageUpload(e) {
+            readImageBase64(e.target.files[0], b64 => {
+                state.db.scheduleImages[state.selectedRoomId] = b64;
+                saveDB();
+                showToast('อัปโหลดรูปภาพตารางเรียนสำเร็จ!');
+                render();
+            });
+        }
+        function clearScheduleImage() {
+            askConfirm('ลบรูปตารางเรียน', 'ต้องการลบรูปตารางเรียนและกลับไปแสดงตารางข้อความเริ่มต้นใช่หรือไม่?', () => {
+                delete state.db.scheduleImages[state.selectedRoomId];
+                saveDB();
+                showToast('กลับไปใช้ตารางเรียนเริ่มต้นแล้ว', 'info');
+                render();
+            });
+        }
+        function saveSchedule() {
+            const sch = state.db.schedules[state.selectedRoomId];
+            sch.forEach((row, rIdx) => {
+                row.times.forEach((_, cIdx) => {
+                    const el = document.getElementById(`sc-${rIdx}-${cIdx}`);
+                    if (el) row.times[cIdx] = el.value.trim();
+                });
+            });
+            saveDB(); state.editingSchedule = false; showToast('บันทึกตารางเรียนแล้ว!'); render();
+        }
+        function renderScheduleTab(room) {
+            if (!state.db.schedules[room.id]) state.db.schedules[room.id] = JSON.parse(JSON.stringify(DEFAULT_DATA.schedules['r_211']));
+            const sch = state.db.schedules[room.id];
+            const schImg = state.db.scheduleImages?.[room.id] || '';
+            return `
+                <div class="space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-3">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="calendar-days" class="w-5 h-5 text-indigo-600"></i> 5. ตารางเรียน (จันทร์ - ศุกร์)
+                        </h3>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="cursor-pointer px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="upload" class="w-4 h-4"></i> อัปโหลดรูปภาพตารางเรียน
+                                <input type="file" accept="image/*" class="hidden" onchange="handleScheduleImageUpload(event)">
+                            </label>
+                            ${schImg ? `
+                                <button onclick="clearScheduleImage()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-medium flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบรูป (ใช้ค่าเริ่มต้น)
+                                </button>
+                            ` : (state.editingSchedule
+                                ? `<button onclick="state.editingSchedule=false;render();" class="px-3 py-2 bg-slate-100 rounded-xl text-xs">ยกเลิก</button><button onclick="saveSchedule()" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-medium">บันทึกตาราง</button>`
+                                : `<button onclick="state.editingSchedule=true;render();" class="px-4 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-medium">แก้ไขตารางข้อความ</button>`
+                            )}
+                        </div>
+                    </div>
+
+                    ${schImg ? `
+                        <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 p-2">
+                            <img src="${schImg}" onclick="openLightbox('${schImg}','ตารางเรียน ห้อง ${room.name}','คลิกเพื่อดูขนาดเต็ม')" class="w-full h-auto rounded-xl cursor-pointer shadow-sm">
+                            <p class="text-center text-xs text-slate-500 mt-2">คลิกที่ภาพตารางเรียนเพื่อขยายดูขนาดเต็ม</p>
+                        </div>
+                    ` : `
+                        <div class="overflow-x-auto border rounded-xl">
+                            <table class="w-full text-sm text-center min-w-[680px]">
+                                <thead class="bg-slate-800 text-white"><tr><th class="p-3 w-28">วัน</th><th class="p-2">คาบ 1</th><th class="p-2">คาบ 2</th><th class="p-2">คาบ 3</th><th class="p-2">พัก</th><th class="p-2">คาบ 4</th><th class="p-2">คาบ 5</th></tr></thead>
+                                <tbody class="divide-y">
+                                    ${sch.map((row, rIdx) => `
+                                        <tr>
+                                            <td class="p-3 font-bold bg-slate-50 border-r">${row.day}</td>
+                                            ${row.times.map((t, cIdx) => `
+                                                <td class="p-2">${state.editingSchedule ? `<input id="sc-${rIdx}-${cIdx}" value="${t}" class="w-full px-1.5 py-1 border rounded text-xs text-center">` : `<div class="py-1.5 px-2 bg-indigo-50/70 rounded-lg text-xs font-medium">${t}</div>`}</td>
+                                            `).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        // --- TAB 6: DUTIES (SEPARATE IMAGE UPLOADS FOR DAILY & ZONE) ---
+        function ensureDutyImages(roomId) {
+            if (!state.db.dutyImages[roomId]) state.db.dutyImages[roomId] = { daily: '', zone: '' };
+            return state.db.dutyImages[roomId];
+        }
+        function handleDutyImageUpload(e, type) {
+            readImageBase64(e.target.files[0], b64 => {
+                ensureDutyImages(state.selectedRoomId)[type] = b64;
+                saveDB();
+                showToast(type === 'daily' ? 'อัปโหลดรูปตารางเวรประจำวันสำเร็จ!' : 'อัปโหลดรูปเวรเขตรับผิดชอบสำเร็จ!');
+                render();
+            });
+        }
+        function clearDutyImage(type) {
+            askConfirm('ลบรูปตารางเวร', 'ต้องการลบรูปภาพนี้และกลับไปแสดงข้อความเริ่มต้นใช่หรือไม่?', () => {
+                ensureDutyImages(state.selectedRoomId)[type] = '';
+                saveDB();
+                showToast('กลับไปแสดงข้อความเริ่มต้นแล้ว', 'info');
+                render();
+            });
+        }
+        function saveDuties() {
+            const duty = state.db.duties[state.selectedRoomId];
+            duty.daily.forEach((d, i) => {
+                d.members = document.getElementById(`dm-${i}`).value.trim();
+                d.tasks = document.getElementById(`dt-${i}`).value.trim();
+            });
+            duty.zones.forEach((z, i) => {
+                z.zone = document.getElementById(`zz-${i}`).value.trim();
+                z.members = document.getElementById(`zm-${i}`).value.trim();
+                z.time = document.getElementById(`zt-${i}`).value.trim();
+            });
+            saveDB(); state.editingDuties = false; showToast('บันทึกตารางเวรเรียบร้อยแล้ว!'); render();
+        }
+        function renderDutiesTab(room) {
+            if (!state.db.duties[room.id]) state.db.duties[room.id] = JSON.parse(JSON.stringify(DEFAULT_DATA.duties['r_211']));
+            const duty = state.db.duties[room.id];
+            const dImgs = ensureDutyImages(room.id);
+            return `
+                <div class="space-y-8">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="sparkles" class="w-5 h-5 text-indigo-600"></i> 6. ตารางเวรประจำวันและเวรเขตรับผิดชอบ
+                        </h3>
+                        ${(!dImgs.daily || !dImgs.zone) ? (state.editingDuties
+                            ? `<div class="flex gap-2"><button onclick="state.editingDuties=false;render();" class="px-3 py-1.5 bg-slate-100 rounded-xl text-xs">ยกเลิก</button><button onclick="saveDuties()" class="px-4 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-medium">บันทึกข้อความ</button></div>`
+                            : `<button onclick="state.editingDuties=true;render();" class="px-4 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-medium">แก้ไขข้อความเวร</button>`
+                        ) : ''}
+                    </div>
+
+                    <!-- ส่วนที่ 1: รูปตารางเวรประจำวัน -->
+                    <div class="border border-indigo-200 rounded-2xl p-4 sm:p-5 bg-indigo-50/30 space-y-4">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <h4 class="font-bold text-indigo-900 text-base flex items-center gap-2">
+                                <i data-lucide="calendar-check" class="w-5 h-5 text-indigo-600"></i> 1) รูปตารางเวรประจำวัน
+                            </h4>
+                            <div class="flex flex-wrap gap-2">
+                                <label class="cursor-pointer px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="upload" class="w-4 h-4"></i> อัปโหลดรูปตารางเวรประจำวัน
+                                    <input type="file" accept="image/*" class="hidden" onchange="handleDutyImageUpload(event,'daily')">
+                                </label>
+                                ${dImgs.daily ? `<button onclick="clearDutyImage('daily')" class="px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-xs font-medium">ลบรูป</button>` : ''}
+                            </div>
+                        </div>
+                        ${dImgs.daily ? `
+                            <div class="bg-white p-2 rounded-2xl border">
+                                <img src="${dImgs.daily}" onclick="openLightbox('${dImgs.daily}','ตารางเวรประจำวัน ห้อง ${room.name}','คลิกเพื่อดูขนาดเต็ม')" class="w-full h-auto rounded-xl cursor-pointer">
+                            </div>
+                        ` : `
+                            <div class="overflow-x-auto border rounded-xl bg-white">
+                                <table class="w-full text-sm text-left">
+                                    <thead class="bg-indigo-50 text-indigo-900 border-b"><tr><th class="px-4 py-3 w-28">วัน</th><th class="px-4 py-3">รายชื่อนักเรียนเวร</th><th class="px-4 py-3">หน้าที่</th></tr></thead>
+                                    <tbody class="divide-y">
+                                        ${duty.daily.map((d, i) => `
+                                            <tr>
+                                                <td class="px-4 py-3 font-bold text-indigo-700">${d.day}</td>
+                                                <td class="px-4 py-3">${state.editingDuties ? `<input id="dm-${i}" value="${d.members}" class="w-full px-2 py-1 border rounded">` : d.members}</td>
+                                                <td class="px-4 py-3">${state.editingDuties ? `<input id="dt-${i}" value="${d.tasks}" class="w-full px-2 py-1 border rounded">` : d.tasks}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+
+                    <!-- ส่วนที่ 2: รูปเวรเขตรับผิดชอบ -->
+                    <div class="border border-emerald-200 rounded-2xl p-4 sm:p-5 bg-emerald-50/30 space-y-4">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <h4 class="font-bold text-emerald-900 text-base flex items-center gap-2">
+                                <i data-lucide="map" class="w-5 h-5 text-emerald-600"></i> 2) รูปเวรเขตรับผิดชอบ
+                            </h4>
+                            <div class="flex flex-wrap gap-2">
+                                <label class="cursor-pointer px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="upload" class="w-4 h-4"></i> อัปโหลดรูปเวรเขตรับผิดชอบ
+                                    <input type="file" accept="image/*" class="hidden" onchange="handleDutyImageUpload(event,'zone')">
+                                </label>
+                                ${dImgs.zone ? `<button onclick="clearDutyImage('zone')" class="px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-xs font-medium">ลบรูป</button>` : ''}
+                            </div>
+                        </div>
+                        ${dImgs.zone ? `
+                            <div class="bg-white p-2 rounded-2xl border">
+                                <img src="${dImgs.zone}" onclick="openLightbox('${dImgs.zone}','เวรเขตรับผิดชอบ ห้อง ${room.name}','คลิกเพื่อดูขนาดเต็ม')" class="w-full h-auto rounded-xl cursor-pointer">
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                ${duty.zones.map((z, i) => `
+                                    <div class="p-4 border border-emerald-200 bg-white rounded-xl space-y-1.5">
+                                        ${state.editingDuties
+                                            ? `<input id="zz-${i}" value="${z.zone}" class="w-full px-2 py-1 border rounded text-sm font-bold">
+                                               <input id="zm-${i}" value="${z.members}" class="w-full px-2 py-1 border rounded text-xs">
+                                               <input id="zt-${i}" value="${z.time}" class="w-full px-2 py-1 border rounded text-xs">`
+                                            : `<div class="font-bold text-slate-800 text-sm">${z.zone}</div><div class="text-xs text-slate-600">ผู้รับผิดชอบ: ${z.members}</div><div class="text-xs text-emerald-700 font-medium">เวลา: ${z.time}</div>`
+                                        }
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 8. ADMIN DASHBOARD (4 TABS)
+        // ==========================================
+        function deleteUserAccount(uid) {
+            if (uid === state.currentUser.id) { showToast('ไม่สามารถลบบัญชีที่ใช้งานอยู่ได้', 'error'); return; }
+            askConfirm('ลบบัญชีผู้ใช้', 'ต้องการลบบัญชีนี้ใช่หรือไม่?', () => {
+                state.db.users = state.db.users.filter(u => u.id !== uid);
+                saveDB(); showToast('ลบบัญชีเรียบร้อยแล้ว', 'info'); render();
+            });
+        }
+
+        function renderAdminView() {
+            const q = state.userSearch.trim().toLowerCase();
+            const teachersList = state.db.users.filter(u => u.role === 'teacher');
+            const filteredUsers = state.db.users
+                .filter(u => !q || u.fullName.toLowerCase().includes(q) || String(u.studentId || u.username).includes(q))
+                .sort((a, b) => (a.studentNo || 999) - (b.studentNo || 999));
+
+            return `
+                <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 fade-in flex-1">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
+                        <div>
+                            <button onclick="goToLobby()" class="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-indigo-600 font-medium mb-1">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i> ย้อนกลับหน้าเลือกห้องเรียน
+                            </button>
+                            <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="shield-check" class="w-7 h-7 text-purple-600"></i> ระบบจัดการแอดมิน (Admin Dashboard)
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mb-6 overflow-x-auto pb-1 no-scrollbar">
+                        <button onclick="state.adminTab='excel';render();" class="px-4 py-2.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 ${state.adminTab==='excel'?'bg-emerald-600 text-white shadow':'bg-white border text-slate-600 hover:bg-slate-50'}">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> แท็บ 1: นำเข้า Excel & สร้างบัญชี
+                        </button>
+                        <button onclick="state.adminTab='teachers';render();" class="px-4 py-2.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 ${state.adminTab==='teachers'?'bg-teal-600 text-white shadow':'bg-white border text-slate-600 hover:bg-slate-50'}">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i> แท็บ 2: จัดการครูประจำชั้น (${teachersList.length})
+                        </button>
+                        <button onclick="state.adminTab='users';render();" class="px-4 py-2.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 ${state.adminTab==='users'?'bg-slate-800 text-white shadow':'bg-white border text-slate-600 hover:bg-slate-50'}">
+                            <i data-lucide="users" class="w-4 h-4"></i> แท็บ 3: จัดการบัญชีผู้ใช้ทั้งหมด (${state.db.users.length})
+                        </button>
+                        <button onclick="state.adminTab='cloud';render();" class="px-4 py-2.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 ${state.adminTab==='cloud'?'bg-indigo-600 text-white shadow':'bg-white border text-slate-600 hover:bg-slate-50'}">
+                            <i data-lucide="cloud" class="w-4 h-4"></i> แท็บ 4: ตั้งค่าออนไลน์
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                        ${state.adminTab === 'excel' ? `
+                            <div class="space-y-6">
+                                <div class="flex flex-wrap items-center justify-between gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-indigo-800 mb-1">เลือกห้องเรียนที่ต้องการนำเข้า</label>
+                                        <select onchange="state.importRoomId=this.value;" class="px-4 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-medium">
+                                            ${state.db.classrooms.map(r => `<option value="${r.id}" ${state.importRoomId===r.id?'selected':''}>${r.name}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <button onclick="downloadExcelTemplate()" class="px-4 py-2.5 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm">
+                                        <i data-lucide="download" class="w-4 h-4"></i> ดาวน์โหลดไฟล์ตัวอย่าง (.xlsx)
+                                    </button>
+                                </div>
+
+                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                    <div class="border-2 border-dashed border-emerald-300 bg-emerald-50/40 rounded-2xl p-6 text-center flex flex-col items-center justify-center">
+                                        <i data-lucide="file-spreadsheet" class="w-10 h-10 text-emerald-600 mb-2"></i>
+                                        <h4 class="font-bold text-slate-800">ช่องที่ 1: อัปโหลดไฟล์ Excel (.xlsx / .csv)</h4>
+                                        <p class="text-xs text-slate-500 mt-1 mb-4">อ่านจากคอลัมน์ <b>A (เลขที่) | B (เลขประจำตัว) | C (ชื่อ-นามสกุล)</b> อัตโนมัติ</p>
+                                        <label class="cursor-pointer px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                                            เลือกไฟล์ Excel จากเครื่อง
+                                            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelFileImport(event)">
+                                        </label>
+                                    </div>
+
+                                    <div class="border border-slate-200 bg-slate-50 rounded-2xl p-5 flex flex-col">
+                                        <h4 class="font-bold text-slate-800 mb-1">ช่องที่ 2: คัดลอกตารางจาก Excel มาวาง (Copy & Paste)</h4>
+                                        <p class="text-xs text-slate-500 mb-2">คลุมดำ 3 คอลัมน์ใน Excel (เลขที่, เลขประจำตัว, ชื่อ-นามสกุล) แล้ววางที่นี่</p>
+                                        <textarea id="excel-paste-area" rows="4" placeholder="1&#9;10011&#9;ด.ช.ธีรภัทร ใจดี&#10;2&#9;10012&#9;ด.ญ.ปภาวรินทร์ ศรีสุข" class="w-full p-3 border rounded-xl text-xs font-mono bg-white flex-1 mb-3"></textarea>
+                                        <button onclick="handlePasteImport()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">นำเข้าและสร้างบัญชีทันที</button>
+                                    </div>
+                                </div>
+
+                                ${state.lastImportedAccounts.length > 0 ? `
+                                    <div class="pt-4 border-t">
+                                        <h4 class="font-bold text-emerald-700 mb-3">✓ สรุปบัญชีที่สร้างสำเร็จล่าสุด (${state.lastImportedAccounts.length} คน) — Username & Password = เลขประจำตัว</h4>
+                                        <div class="overflow-x-auto border rounded-xl">
+                                            <table class="w-full text-sm text-left">
+                                                <thead class="bg-emerald-50 text-emerald-900 border-b">
+                                                    <tr><th class="px-4 py-2 text-center w-16">เลขที่</th><th class="px-4 py-2">เลขประจำตัว (User/Pass)</th><th class="px-4 py-2">ชื่อ-นามสกุล</th><th class="px-4 py-2">ห้อง</th></tr>
+                                                </thead>
+                                                <tbody class="divide-y">
+                                                    ${state.lastImportedAccounts.map(u => `
+                                                        <tr>
+                                                            <td class="px-4 py-2 text-center font-bold">${u.studentNo}</td>
+                                                            <td class="px-4 py-2 font-mono text-indigo-700">${u.studentId}</td>
+                                                            <td class="px-4 py-2 font-medium">${u.fullName}</td>
+                                                            <td class="px-4 py-2">${getRoom(u.roomId)?.name || '-'}</td>
+                                                        </tr>
+                                                    `).join('')}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        ` : state.adminTab === 'teachers' ? `
+                            <div class="space-y-6">
+                                <div class="bg-teal-50/70 border border-teal-200 rounded-2xl p-5">
+                                    <h3 class="font-bold text-teal-900 text-base flex items-center gap-2 mb-3">
+                                        <i data-lucide="user-plus" class="w-5 h-5 text-teal-600"></i> สร้างบัญชีครูประจำชั้นใหม่
+                                    </h3>
+                                    <form onsubmit="createTeacherAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                                        <div class="lg:col-span-2">
+                                            <label class="block text-xs font-semibold text-teal-800 mb-1">ชื่อ - นามสกุลครู</label>
+                                            <input id="new-teacher-name" required placeholder="เช่น ครูวิชัย รักดี" class="w-full px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-teal-800 mb-1">Username</label>
+                                            <input id="new-teacher-user" required placeholder="เช่น teacher12" class="w-full px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm font-mono">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-teal-800 mb-1">Password</label>
+                                            <input id="new-teacher-pass" required placeholder="ตั้งรหัสผ่าน" class="w-full px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm font-mono">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-teal-800 mb-1">ห้องประจำชั้น</label>
+                                            <select id="new-teacher-room" class="w-full px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm">
+                                                ${state.db.classrooms.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}
+                                            </select>
+                                        </div>
+                                        <div class="sm:col-span-2 lg:col-span-5 flex justify-end pt-1">
+                                            <button type="submit" class="px-6 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl text-sm shadow-sm flex items-center gap-2">
+                                                <i data-lucide="plus" class="w-4 h-4"></i> สร้างบัญชีครูประจำชั้น
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+
+                                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                                    <table class="w-full text-sm text-left min-w-[650px]">
+                                        <thead class="bg-slate-50 border-b text-slate-700 font-semibold">
+                                            <tr>
+                                                <th class="px-4 py-3">ชื่อ - นามสกุลครู</th>
+                                                <th class="px-4 py-3">Username</th>
+                                                <th class="px-4 py-3">รหัสผ่าน</th>
+                                                <th class="px-4 py-3">ห้องประจำชั้น (เปลี่ยนได้ทันที)</th>
+                                                <th class="px-4 py-3 text-center w-24">ลบบัญชี</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            ${teachersList.map(t => `
+                                                <tr class="hover:bg-slate-50">
+                                                    <td class="px-4 py-3 font-semibold text-slate-800">${t.fullName}</td>
+                                                    <td class="px-4 py-3 font-mono text-indigo-700">${t.username}</td>
+                                                    <td class="px-4 py-3 font-mono text-slate-500">${t.password}</td>
+                                                    <td class="px-4 py-3">
+                                                        <select onchange="changeTeacherRoom('${t.id}', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium">
+                                                            ${state.db.classrooms.map(r => `<option value="${r.id}" ${t.roomId===r.id?'selected':''}>${r.name}</option>`).join('')}
+                                                        </select>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-center">
+                                                        <button onclick="deleteTeacherAccount('${t.id}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200">
+                                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        ` : state.adminTab === 'users' ? `
+                            <div class="space-y-6">
+                                <form onsubmit="createSingleUserByAdmin(event)" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                                    <div class="lg:col-span-2">
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ - นามสกุล</label>
+                                        <input id="adm-user-name" required placeholder="เช่น ด.ช.สมชาย ใจดี" class="w-full px-3 py-2 rounded-xl border bg-white text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">เลขที่</label>
+                                        <input id="adm-user-no" type="number" min="0" placeholder="1" class="w-full px-3 py-2 rounded-xl border bg-white text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Username / เลขประจำตัว</label>
+                                        <input id="adm-user-id" required placeholder="10001" class="w-full px-3 py-2 rounded-xl border bg-white text-sm font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                                        <input id="adm-user-pass" placeholder="ค่าเริ่มต้น = User" class="w-full px-3 py-2 rounded-xl border bg-white text-sm font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">บทบาท</label>
+                                        <select id="adm-user-role" class="w-full px-3 py-2 rounded-xl border bg-white text-sm">
+                                            <option value="student">นักเรียน</option>
+                                            <option value="leader">หัวหน้าห้อง</option>
+                                            <option value="teacher">ครูประจำชั้น</option>
+                                            <option value="admin">แอดมิน</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">ห้องเรียน</label>
+                                        <select id="adm-user-room" class="w-full px-3 py-2 rounded-xl border bg-white text-sm">
+                                            ${state.db.classrooms.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-2 lg:col-span-5 flex justify-end">
+                                        <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">เพิ่มบัญชีผู้ใช้</button>
+                                    </div>
+                                </form>
+
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <h3 class="font-bold text-slate-800">รายชื่อบัญชีทั้งหมด (${filteredUsers.length})</h3>
+                                    <input value="${state.userSearch}" oninput="state.userSearch=this.value; render();" placeholder="ค้นหาชื่อหรือเลขประจำตัว..." class="px-3.5 py-2 rounded-xl border text-sm w-full sm:w-64">
+                                </div>
+
+                                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                                    <table class="w-full text-sm text-left min-w-[680px]">
+                                        <thead class="bg-slate-50 border-b text-slate-700 font-semibold">
+                                            <tr>
+                                                <th class="px-4 py-3 w-16 text-center">เลขที่</th>
+                                                <th class="px-4 py-3">Username</th>
+                                                <th class="px-4 py-3">ชื่อ - นามสกุล</th>
+                                                <th class="px-4 py-3">ห้อง</th>
+                                                <th class="px-4 py-3 text-center">บทบาท</th>
+                                                <th class="px-4 py-3 text-center w-20">ลบ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            ${filteredUsers.map(u => `
+                                                <tr class="hover:bg-slate-50">
+                                                    <td class="px-4 py-3 text-center font-bold">${u.studentNo || '-'}</td>
+                                                    <td class="px-4 py-3 font-mono text-indigo-700">${u.username}</td>
+                                                    <td class="px-4 py-3 font-medium">${u.fullName}</td>
+                                                    <td class="px-4 py-3">${u.roomId === 'ALL' ? 'ทุกห้อง' : (getRoom(u.roomId)?.name || '-')}</td>
+                                                    <td class="px-4 py-3 text-center">${getRoleBadge(u.role)}</td>
+                                                    <td class="px-4 py-3 text-center">
+                                                        ${u.id !== state.currentUser.id ? `
+                                                            <button onclick="deleteUserAccount('${u.id}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200">
+                                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                            </button>
+                                                        ` : '<span class="text-xs text-slate-400">-</span>'}
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="space-y-5">
+                                <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200">
+                                    <h3 class="font-bold text-indigo-900 text-base flex items-center gap-2">
+                                        <i data-lucide="cloud" class="w-5 h-5 text-indigo-600"></i> เชื่อมต่อโหมดออนไลน์ (Sync ข้อมูลทุกเครื่อง)
+                                    </h3>
+                                    <p class="text-xs text-indigo-800 mt-1">
+                                        วางค่า Config JSON ของโปรเจกต์ฐานข้อมูลออนไลน์ด้านล่าง เพื่อให้แอดมิน ครู และนักเรียนเห็นข้อมูลตรงกันแบบเรียลไทม์ (หากเว้นว่างจะเป็นโหมดออฟไลน์ในเครื่อง)
+                                    </p>
+                                </div>
+                                <textarea id="firebase-config-json" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full p-3.5 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50">${localStorage.getItem('online_classroom_ato_cloud_cfg_v1') || ''}</textarea>
+                                <div class="flex flex-wrap gap-2">
+                                    <button onclick="saveCloudConfigFromAdmin()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">บันทึกและเชื่อมต่อออนไลน์</button>
+                                    <button onclick="pushLocalToCloud()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">อัปโหลดข้อมูลปัจจุบันขึ้นออนไลน์</button>
+                                </div>
+                            </div>
+                        `}
+                    </div>
+                </main>
+            `;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                render();
+                setInterval(updateSeatClock, 1000);
+            } catch (err) {
+                console.error('Render error:', err);
+            }
+        });
+    </script>
+</body>
+</html>
